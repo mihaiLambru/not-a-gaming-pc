@@ -3,7 +3,9 @@ name: terraform
 on:
   push:
     branches: [main]
-    paths: [terraform/**, cloud-init/**, .github/workflows/terraform.yml]
+    # Every deploy goes through here so the server exists before provision runs.
+    # A plan with no changes is a no-op, so script-only pushes just re-provision.
+    paths: [terraform/**, cloud-init/**, scripts/**, dotfiles/**, .github/workflows/**]
   workflow_dispatch:
 
 concurrency:

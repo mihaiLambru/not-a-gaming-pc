@@ -1,9 +1,7 @@
 name: provision
 
+# Runs after terraform.yml on every push; run it by hand after changing CLIENTS.
 on:
-  push:
-    branches: [main]
-    paths: [scripts/**, dotfiles/**, .github/workflows/provision.yml]
   workflow_dispatch:
   workflow_call:
 
