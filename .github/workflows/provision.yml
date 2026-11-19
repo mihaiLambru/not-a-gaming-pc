@@ -30,9 +30,13 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
+      # The action can log an auth error and still succeed, leaving the runner offline.
+      - name: Check the runner joined the tailnet
+        run: tailscale status >/dev/null || { echo "::error::runner is not on the tailnet; check the OAuth client's tags against tagOwners"; exit 1; }
+
       - name: Wait for the server and cloud-init
         run: |
-          for _ in $(seq 12); do
+          for _ in $(seq 60); do
             ssh $SSH_OPTS "$TARGET" 'cloud-init status --wait >/dev/null' && exit 0
             sleep 10
           done
