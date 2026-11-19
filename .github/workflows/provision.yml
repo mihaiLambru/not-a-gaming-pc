@@ -1,0 +1,60 @@
+name: provision
+
+on:
+  push:
+    branches: [main]
+    paths: [scripts/**, dotfiles/**, .github/workflows/provision.yml]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: provision
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TARGET: mihai@not-a-gaming-pc
+  # Host identity is guaranteed by Tailscale; runners start with no known_hosts.
+  SSH_OPTS: -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 -o LogLevel=ERROR
+
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    environment: devbox
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Wait for the server and cloud-init
+        run: |
+          for _ in $(seq 60); do
+            ssh $SSH_OPTS "$TARGET" 'cloud-init status --wait >/dev/null' && exit 0
+            sleep 10
+          done
+          echo "server not reachable over Tailscale" >&2
+          exit 1
+
+      - name: Upload repo
+        run: |
+          tar -czf - --exclude=.git --exclude=terraform . |
+            ssh $SSH_OPTS "$TARGET" 'rm -rf ~/not-a-gaming-pc && mkdir ~/not-a-gaming-pc && tar -xzf - -C ~/not-a-gaming-pc'
+
+      # The client list is kept out of the repo, in the CLIENTS environment variable.
+      - name: Upload client list
+        env:
+          CLIENTS: ${{ vars.CLIENTS }}
+        run: |
+          if [ -z "$CLIENTS" ]; then
+            echo "::warning::CLIENTS is empty; no client users will be created"
+          fi
+          printf '%s\n' "$CLIENTS" | ssh $SSH_OPTS "$TARGET" 'cat > ~/not-a-gaming-pc/clients.txt'
+
+      - name: Run setup.sh
+        run: ssh $SSH_OPTS "$TARGET" 'sudo bash ~/not-a-gaming-pc/scripts/setup.sh'

@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# Provisions not-a-gaming-pc. Safe to run any number of times.
+# GitHub Actions runs it on every push; by hand: sudo ~/not-a-gaming-pc/scripts/setup.sh
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ADMIN_USER="${ADMIN_USER:-mihai}"
+NVM_VERSION="v0.40.3"
+JIRA_CLI_VERSION="1.7.0"
+
+[[ $EUID -eq 0 ]] || { echo "setup.sh must run as root" >&2; exit 1; }
+export DEBIAN_FRONTEND=noninteractive
+
+log() { printf '\n==> %s\n' "$*"; }
+
+ARCH="$(dpkg --print-architecture)" # amd64 or arm64
+CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+
+# add_apt_repo <name> <key-url> <repo-spec>: keys may be ASCII-armored or binary.
+add_apt_repo() {
+  local name=$1 key_url=$2 spec=$3 key=/etc/apt/keyrings/$1.gpg tmp
+  if [[ ! -f $key ]]; then
+    tmp="$(mktemp)"
+    curl -fsSL "$key_url" -o "$tmp"
+    if grep -q "BEGIN PGP" "$tmp"; then gpg --dearmor <"$tmp" >"$key"; else cp "$tmp" "$key"; fi
+    chmod 644 "$key"
+    rm -f "$tmp"
+  fi
+  echo "deb [arch=$ARCH signed-by=$key] $spec" >"/etc/apt/sources.list.d/$name.list"
+}
+
+# as_user <user> <command>: runs in the user's home with their systemd user instance.
+as_user() {
+  local user=$1 uid
+  uid="$(id -u "$user")"
+  for _ in $(seq 30); do [[ -S /run/user/$uid/bus ]] && break; sleep 1; done
+  runuser -u "$user" -- env HOME="/home/$user" XDG_RUNTIME_DIR="/run/user/$uid" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" PATH="/home/$user/.local/bin:/usr/local/bin:/usr/bin:/bin" \
+    bash -c "cd ~ && $2" </dev/null # keep it from reading clients.txt off the loop's stdin
+}
+
+install_dotfiles() {
+  local user=$1
+  install -m 644 -o "$user" -g "$user" "$REPO_DIR/dotfiles/zshrc" "/home/$user/.zshrc"
+  usermod -s /usr/bin/zsh "$user"
+}
+
+# --- System packages ------------------------------------------------------------
+
+log "Packages"
+apt-get update -qq
+apt-get install -y -qq curl ca-certificates gnupg unzip jq iptables
+install -d -m 755 /etc/apt/keyrings
+add_apt_repo docker https://download.docker.com/linux/ubuntu/gpg \
+  "https://download.docker.com/linux/ubuntu $CODENAME stable"
+add_apt_repo github-cli https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+  "https://cli.github.com/packages stable main"
+add_apt_repo mongodb https://pgp.mongodb.com/server-8.0.asc \
+  "https://repo.mongodb.org/apt/ubuntu $CODENAME/mongodb-org/8.0 multiverse"
+add_apt_repo doppler https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key \
+  "https://packages.doppler.com/public/cli/deb/debian any-version main"
+apt-get update -qq
+apt-get install -y -qq \
+  zsh git tmux postgresql-client gh mongodb-mongosh doppler \
+  docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras docker-buildx-plugin docker-compose-plugin \
+  uidmap dbus-user-session slirp4netns
+
+log "AWS CLI"
+if ! command -v aws >/dev/null; then
+  tmp="$(mktemp -d)"
+  curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$tmp/awscli.zip"
+  unzip -q "$tmp/awscli.zip" -d "$tmp"
+  "$tmp/aws/install"
+  rm -rf "$tmp"
+fi
+
+log "jira-cli $JIRA_CLI_VERSION"
+if ! jira version 2>/dev/null | grep -q "$JIRA_CLI_VERSION"; then
+  tmp="$(mktemp -d)"
+  jira_arch="$([[ $ARCH == arm64 ]] && echo arm64 || echo x86_64)"
+  curl -fsSL "https://github.com/ankitpokhrel/jira-cli/releases/download/v$JIRA_CLI_VERSION/jira_${JIRA_CLI_VERSION}_linux_$jira_arch.tar.gz" |
+    tar -xz -C "$tmp"
+  install -m 755 "$(find "$tmp" -type f -name jira | head -1)" /usr/local/bin/jira
+  rm -rf "$tmp"
+fi
+
+# --- Docker: rootless only --------------------------------------------------------
+
+log "Docker (rootless)"
+# Anyone with access to the system daemon is effectively root, so it stays off.
+systemctl disable --now docker.service docker.socket >/dev/null 2>&1 || true
+rm -f /var/run/docker.sock
+# Ubuntu 24.04 restricts unprivileged user namespaces; rootlesskit needs an exception.
+cat >/etc/apparmor.d/usr.bin.rootlesskit <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+"/usr/bin/rootlesskit" flags=(unconfined) {
+  userns,
+  include if exists <local/usr.bin.rootlesskit>
+}
+EOF
+apparmor_parser -r /etc/apparmor.d/usr.bin.rootlesskit
+
+# --- Swap -------------------------------------------------------------------------
+
+log "Swap"
+# Small servers (4 GB on CAX11) run out of memory with several users and Docker.
+if [[ ! -f /swapfile ]]; then
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile >/dev/null
+fi
+swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+
+# --- Hardening --------------------------------------------------------------------
+
+log "Hardening"
+# Users can't see each other's processes (and the tokens in their command lines).
+groupadd -f procview
+for u in "$ADMIN_USER" polkitd; do id "$u" >/dev/null 2>&1 && usermod -aG procview "$u"; done
+procview_gid="$(getent group procview | cut -d: -f3)"
+sed -i '\#^proc /proc #d' /etc/fstab
+echo "proc /proc proc defaults,hidepid=invisible,gid=$procview_gid 0 0" >>/etc/fstab
+mount -o "remount,hidepid=invisible,gid=$procview_gid" /proc
+
+# The metadata service serves user-data (with the Tailscale bootstrap key) to anyone.
+cat >/etc/systemd/system/block-metadata.service <<'EOF'
+[Unit]
+Description=Block the Hetzner metadata service for non-root users
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'iptables -C OUTPUT -d 169.254.169.254 -m owner ! --uid-owner 0 -j REJECT 2>/dev/null || iptables -I OUTPUT -d 169.254.169.254 -m owner ! --uid-owner 0 -j REJECT'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable --now block-metadata.service >/dev/null
+systemctl restart block-metadata.service
+
+# --- Users ------------------------------------------------------------------------
+
+log "Admin user $ADMIN_USER"
+install_dotfiles "$ADMIN_USER"
+
+while read -r user ports _; do
+  [[ -z $user || $user == \#* ]] && continue
+  log "Client user $user ($ports)"
+
+  id "$user" >/dev/null 2>&1 || useradd --create-home --shell /usr/bin/zsh "$user"
+  chmod 700 "/home/$user"
+  install_dotfiles "$user"
+  install -d -m 700 -o "$user" -g "$user" "/home/$user/inbox" "/home/$user/code" \
+    "/home/$user/.config" "/home/$user/.config/not-a-gaming-pc"
+  echo "export DEV_PORT_RANGE=$ports" >"/home/$user/.config/not-a-gaming-pc/env"
+  chown "$user:$user" "/home/$user/.config/not-a-gaming-pc/env"
+
+  # Keeps the user's services (Docker, claude remote-control) running without a login.
+  loginctl enable-linger "$user"
+
+  as_user "$user" '
+    set -euo pipefail
+    if [[ ! -f ~/.config/systemd/user/docker.service ]]; then
+      dockerd-rootless-setuptool.sh install >/dev/null
+    fi
+    systemctl --user enable --now docker >/dev/null 2>&1
+
+    if [[ ! -d ~/.nvm ]]; then
+      curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/'"$NVM_VERSION"'/install.sh | PROFILE=/dev/null bash >/dev/null
+    fi
+    source ~/.nvm/nvm.sh
+    nvm install --lts --no-progress >/dev/null
+    nvm alias default "lts/*" >/dev/null
+
+    # Claude Code updates itself after the first install.
+    [[ -x ~/.local/bin/claude ]] || curl -fsSL https://claude.ai/install.sh | bash >/dev/null
+  '
+done < <(cat "$REPO_DIR/clients.txt" 2>/dev/null || echo "warning: no clients.txt, skipping client users" >&2)
+
+log "Done"

@@ -1,0 +1,26 @@
+#cloud-config
+# Runs once, when the server is created. Everything else lives in scripts/setup.sh,
+# which GitHub Actions runs over Tailscale SSH right after this finishes.
+
+hostname: ${hostname}
+
+users:
+  - name: ${admin_user}
+    groups: [sudo]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    shell: /bin/bash
+    lock_passwd: true
+
+disable_root: true
+ssh_pwauth: false
+
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+
+runcmd:
+  # Tailscale SSH answers on the tailnet without sshd, and the firewall blocks port 22 anyway.
+  - systemctl disable --now ssh.socket ssh.service
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --auth-key='${tailscale_auth_key}' --hostname='${hostname}' --ssh

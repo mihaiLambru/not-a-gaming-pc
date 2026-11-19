@@ -1,0 +1,16 @@
+#!/bin/zsh
+# Copies the image in the macOS clipboard to ~/inbox on the devbox and puts its
+# remote path in the clipboard, ready to paste into Claude Code.
+# Usage: rpaste <client-user>     Needs: brew install pngpaste
+set -eu
+
+user="${1:?usage: rpaste <client-user>}"
+host="${RPASTE_HOST:-not-a-gaming-pc}"
+file="paste-$(date +%Y%m%d-%H%M%S).png"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+pngpaste "$tmp/$file"
+scp -q "$tmp/$file" "$user@$host:inbox/$file"
+printf '/home/%s/inbox/%s' "$user" "$file" | pbcopy
+echo "→ $user@$host:~/inbox/$file (path copied)"

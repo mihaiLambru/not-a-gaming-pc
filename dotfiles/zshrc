@@ -1,0 +1,27 @@
+# Managed by not-a-gaming-pc (dotfiles/zshrc) and overwritten on every deploy.
+# Put your own settings in ~/.zshrc.local.
+
+HISTFILE=~/.zsh_history
+HISTSIZE=50000
+SAVEHIST=50000
+setopt share_history hist_ignore_all_dups autocd prompt_subst
+bindkey -e
+
+autoload -Uz compinit && compinit
+autoload -Uz vcs_info
+precmd() { vcs_info }
+zstyle ':vcs_info:git:*' formats ' (%b)'
+PROMPT='%F{cyan}%n@%m%f %F{blue}%~%f%F{yellow}${vcs_info_msg_0_}%f %# '
+
+export PATH="$HOME/.local/bin:$PATH"
+
+# Rootless Docker runs per user under the user's systemd instance.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
+[[ -S $XDG_RUNTIME_DIR/docker.sock ]] && export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
+
+export NVM_DIR="$HOME/.nvm"
+[[ -s $NVM_DIR/nvm.sh ]] && source "$NVM_DIR/nvm.sh"
+
+# DEV_PORT_RANGE: ports reserved for this user (from the CLIENTS variable).
+[[ -f ~/.config/not-a-gaming-pc/env ]] && source ~/.config/not-a-gaming-pc/env
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

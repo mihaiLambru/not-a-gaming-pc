@@ -1,0 +1,21 @@
+// Merge into the tailnet policy file (admin console → Access controls).
+// Remove the default allow-all grant/ACL first, or the server can reach your laptop.
+{
+  "tagOwners": {
+    "tag:devbox": ["autogroup:admin"],
+    "tag:ci":     ["autogroup:admin"],
+  },
+
+  "grants": [
+    // Your devices reach every port on the server: SSH and dev servers (http://not-a-gaming-pc:3000).
+    {"src": ["autogroup:member"], "dst": ["tag:devbox"], "ip": ["*"]},
+    // GitHub Actions can only SSH in.
+    {"src": ["tag:ci"], "dst": ["tag:devbox"], "ip": ["tcp:22"]},
+  ],
+
+  "ssh": [
+    // "accept" instead of "check": no periodic re-auth that would cut your sessions.
+    {"action": "accept", "src": ["autogroup:member"], "dst": ["tag:devbox"], "users": ["autogroup:nonroot"]},
+    {"action": "accept", "src": ["tag:ci"], "dst": ["tag:devbox"], "users": ["mihai"]},
+  ],
+}

@@ -1,0 +1,7 @@
+# Format of the CLIENTS variable in the GitHub "devbox" environment: <user> <port-range>
+# The provision workflow writes it to clients.txt on the server, where setup.sh reads it.
+# A new line creates the user on the next run. Removing a line does NOT delete the
+# user; run scripts/remove-client.sh on the server for that.
+client-a  3000-3999
+client-b  4000-4999
+personal  5000-5999
