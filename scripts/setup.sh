@@ -61,7 +61,7 @@ add_apt_repo doppler https://packages.doppler.com/public/cli/gpg.DE2A7741A397C12
   "https://packages.doppler.com/public/cli/deb/debian any-version main"
 apt-get update -qq
 apt-get install -y -qq \
-  zsh git tmux postgresql-client gh mongodb-mongosh doppler \
+  zsh zsh-autosuggestions git tmux postgresql-client gh mongodb-mongosh doppler \
   docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras docker-buildx-plugin docker-compose-plugin \
   uidmap dbus-user-session slirp4netns
 

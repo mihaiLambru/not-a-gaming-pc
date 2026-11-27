@@ -22,6 +22,10 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 export NVM_DIR="$HOME/.nvm"
 [[ -s $NVM_DIR/nvm.sh ]] && source "$NVM_DIR/nvm.sh"
 
+# Grey suggestions from history as you type; accept with the right arrow.
+[[ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] &&
+  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+
 # DEV_PORT_RANGE: ports reserved for this user (from the CLIENTS variable).
 [[ -f ~/.config/not-a-gaming-pc/env ]] && source ~/.config/not-a-gaming-pc/env
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
