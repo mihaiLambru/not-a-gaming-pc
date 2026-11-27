@@ -7,6 +7,7 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ADMIN_USER="${ADMIN_USER:-mihai}"
 NVM_VERSION="v0.40.3"
 JIRA_CLI_VERSION="1.7.0"
+SPACESHIP_VERSION="v4.22.7"
 
 [[ $EUID -eq 0 ]] || { echo "setup.sh must run as root" >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
@@ -82,6 +83,18 @@ if ! jira version 2>/dev/null | grep -q "$JIRA_CLI_VERSION"; then
     tar -xz -C "$tmp"
   install -m 755 "$(find "$tmp" -type f -name jira | head -1)" /usr/local/bin/jira
   rm -rf "$tmp"
+fi
+
+log "spaceship-prompt $SPACESHIP_VERSION"
+# One root-owned copy for all users; dotfiles/zshrc loads it from here.
+spaceship_dir=/usr/local/share/spaceship-prompt
+if [[ "$(git -C "$spaceship_dir" describe --tags --exact-match 2>/dev/null)" != "$SPACESHIP_VERSION" ]]; then
+  rm -rf "$spaceship_dir.new"
+  git -c advice.detachedHead=false clone -q --depth 1 --branch "$SPACESHIP_VERSION" \
+    https://github.com/spaceship-prompt/spaceship-prompt.git "$spaceship_dir.new"
+  chmod -R u=rwX,go=rX "$spaceship_dir.new"
+  rm -rf "$spaceship_dir"
+  mv "$spaceship_dir.new" "$spaceship_dir"
 fi
 
 # --- Docker: rootless only --------------------------------------------------------

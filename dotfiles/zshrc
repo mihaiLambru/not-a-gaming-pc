@@ -8,10 +8,6 @@ setopt share_history hist_ignore_all_dups autocd prompt_subst
 bindkey -e
 
 autoload -Uz compinit && compinit
-autoload -Uz vcs_info
-precmd() { vcs_info }
-zstyle ':vcs_info:git:*' formats ' (%b)'
-PROMPT='%F{cyan}%n@%m%f %F{blue}%~%f%F{yellow}${vcs_info_msg_0_}%f %# '
 
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -21,6 +17,10 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 
 export NVM_DIR="$HOME/.nvm"
 [[ -s $NVM_DIR/nvm.sh ]] && source "$NVM_DIR/nvm.sh"
+
+# Prompt. Change SPACESHIP_* options in ~/.zshrc.local.
+[[ -f /usr/local/share/spaceship-prompt/spaceship.zsh ]] &&
+  source /usr/local/share/spaceship-prompt/spaceship.zsh
 
 # Grey suggestions from history as you type; accept with the right arrow.
 [[ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]] &&
