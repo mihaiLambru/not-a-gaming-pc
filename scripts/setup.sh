@@ -168,7 +168,19 @@ while read -r user ports _; do
     if [[ ! -f ~/.config/systemd/user/docker.service ]]; then
       dockerd-rootless-setuptool.sh install >/dev/null
     fi
+    # Workaround: with the systemd cgroup driver runc reaches for the system bus and fails with
+    # "Interactive authentication required" on every container start. cgroupfs avoids D-Bus.
+    cfg=~/.config/docker/daemon.json
+    want="{\"exec-opts\": [\"native.cgroupdriver=cgroupfs\"]}"
+    mkdir -p ~/.config/docker
+    changed=0
+    if [[ "$(cat "$cfg" 2>/dev/null)" != "$want" ]]; then
+      echo "$want" >"$cfg"
+      changed=1
+    fi
     systemctl --user enable --now docker >/dev/null 2>&1
+    # Restart only when the config changed, so a push does not bounce running containers.
+    if [[ $changed == 1 ]]; then systemctl --user restart docker; fi
 
     if [[ ! -d ~/.nvm ]]; then
       curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/'"$NVM_VERSION"'/install.sh | PROFILE=/dev/null bash >/dev/null
