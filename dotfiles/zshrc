@@ -10,6 +10,8 @@ bindkey -e
 autoload -Uz compinit && compinit
 
 export PATH="$HOME/.local/bin:$PATH"
+# Binaries from `go install`, such as protoc plugins.
+export PATH="$PATH:$HOME/go/bin"
 
 # Rootless Docker runs per user under the user's systemd instance.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"

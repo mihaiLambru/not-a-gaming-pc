@@ -7,6 +7,9 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ADMIN_USER="${ADMIN_USER:-mihai}"
 NVM_VERSION="v0.40.3"
 JIRA_CLI_VERSION="1.7.0"
+GO_VERSION="1.27.4" # when changing it, update both checksums (https://go.dev/dl/)
+GO_SHA256_AMD64="7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+GO_SHA256_ARM64="3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92"
 SPACESHIP_VERSION="v4.22.7"
 
 [[ $EUID -eq 0 ]] || { echo "setup.sh must run as root" >&2; exit 1; }
@@ -62,7 +65,7 @@ add_apt_repo doppler https://packages.doppler.com/public/cli/gpg.DE2A7741A397C12
   "https://packages.doppler.com/public/cli/deb/debian any-version main"
 apt-get update -qq
 apt-get install -y -qq \
-  zsh zsh-autosuggestions git tmux postgresql-client gh mongodb-mongosh doppler \
+  zsh zsh-autosuggestions git tmux postgresql-client gh mongodb-mongosh doppler protobuf-compiler \
   docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras docker-buildx-plugin docker-compose-plugin \
   uidmap dbus-user-session slirp4netns
 
@@ -84,6 +87,19 @@ if ! jira version 2>/dev/null | grep -q "$JIRA_CLI_VERSION"; then
   install -m 755 "$(find "$tmp" -type f -name jira | head -1)" /usr/local/bin/jira
   rm -rf "$tmp"
 fi
+
+log "Go $GO_VERSION"
+# From go.dev: Ubuntu 24.04's golang-go package is stuck on 1.22.
+if [[ "$(head -1 /usr/local/go/VERSION 2>/dev/null)" != "go$GO_VERSION" ]]; then
+  tmp="$(mktemp -d)"
+  go_sha="$([[ $ARCH == arm64 ]] && echo "$GO_SHA256_ARM64" || echo "$GO_SHA256_AMD64")"
+  curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-$ARCH.tar.gz" -o "$tmp/go.tar.gz"
+  echo "$go_sha  $tmp/go.tar.gz" | sha256sum -c --quiet
+  rm -rf /usr/local/go # unpacking over an old release leaves a broken mix
+  tar -xzf "$tmp/go.tar.gz" -C /usr/local
+  rm -rf "$tmp"
+fi
+ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
 
 log "spaceship-prompt $SPACESHIP_VERSION"
 # One root-owned copy for all users; dotfiles/zshrc loads it from here.
