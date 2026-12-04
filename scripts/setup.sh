@@ -63,9 +63,11 @@ add_apt_repo mongodb https://pgp.mongodb.com/server-8.0.asc \
   "https://repo.mongodb.org/apt/ubuntu $CODENAME/mongodb-org/8.0 multiverse"
 add_apt_repo doppler https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key \
   "https://packages.doppler.com/public/cli/deb/debian any-version main"
+add_apt_repo azure-cli https://packages.microsoft.com/keys/microsoft.asc \
+  "https://packages.microsoft.com/repos/azure-cli/ $CODENAME main"
 apt-get update -qq
 apt-get install -y -qq \
-  zsh zsh-autosuggestions git tmux postgresql-client gh mongodb-mongosh doppler protobuf-compiler \
+  zsh zsh-autosuggestions git tmux postgresql-client gh mongodb-mongosh doppler protobuf-compiler azure-cli \
   docker-ce docker-ce-cli containerd.io docker-ce-rootless-extras docker-buildx-plugin docker-compose-plugin \
   uidmap dbus-user-session slirp4netns
 

@@ -47,11 +47,11 @@ How to set up and use the machine is in `README.md`; this file covers why it loo
    ```bash
    echo $SHELL $DEV_PORT_RANGE
    docker run --rm hello-world
-   node -v && claude --version && doppler --version && aws --version && jira version && mongosh --version && psql --version
+   node -v && claude --version && doppler --version && aws --version && az version && jira version && mongosh --version && psql --version
    ps aux | wc -l                # only your own processes
    ls /home/<another-client>     # must fail with "Permission denied"
    ```
-3. **First logins per user:** `claude`, `gh auth login`, `doppler login`, `aws configure sso`, `jira init`.
+3. **First logins per user:** `claude`, `gh auth login`, `doppler login`, `aws configure sso`, `az login --use-device-code`, `jira init`.
 4. **Check client Docker images for arm64.** Images built only for x86 run slowly under emulation, or not at all.
 5. **Decide on making the repo public.** Client names and the personal email are already out of the repo and its history.
 6. **After the first reboot,** check that `hidepid`, the swapfile and the metadata block (`block-metadata.service`) still apply, and that rootless Docker starts for each user.

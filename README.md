@@ -53,6 +53,7 @@ claude              # SSO login: open the URL on your laptop
 gh auth login       # choose "Login with a web browser"
 doppler login       # answer "n" to opening a browser, then open the URL on your laptop
 aws configure sso
+az login --use-device-code
 jira init
 ```
 
