@@ -49,6 +49,13 @@ install_dotfiles() {
   usermod -s /usr/bin/zsh "$user"
 }
 
+# rex_server <user>: Rex's personal server, a systemd user service that survives logouts.
+rex_server() {
+  loginctl enable-linger "$1"
+  # Only when it is not running, so a push does not kill the user's sessions.
+  as_user "$1" 'rex server status >/dev/null 2>&1 || rex server install'
+}
+
 # --- System packages ------------------------------------------------------------
 
 log "Packages"
@@ -88,6 +95,17 @@ if ! jira version 2>/dev/null | grep -q "$JIRA_CLI_VERSION"; then
     tar -xz -C "$tmp"
   install -m 755 "$(find "$tmp" -type f -name jira | head -1)" /usr/local/bin/jira
   rm -rf "$tmp"
+fi
+
+log "Rex"
+# Superlogical's script adds their apt repository (pinned above Ubuntu's unrelated Perl "rex"),
+# so later updates arrive with apt-get upgrade. It is not version-pinned or checksummed.
+if ! command -v rex >/dev/null; then
+  curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh
+fi
+if rex -v 2>&1 | grep -q '(R)?ex'; then
+  echo "Perl rex shadows Superlogical's Rex; check apt-cache policy rex" >&2
+  exit 1
 fi
 
 log "Go $GO_VERSION"
@@ -178,6 +196,7 @@ systemctl restart block-metadata.service
 
 log "Admin user $ADMIN_USER"
 install_dotfiles "$ADMIN_USER"
+rex_server "$ADMIN_USER"
 
 while read -r user ports _; do
   [[ -z $user || $user == \#* ]] && continue
@@ -193,6 +212,7 @@ while read -r user ports _; do
 
   # Keeps the user's services (Docker, claude remote-control) running without a login.
   loginctl enable-linger "$user"
+  rex_server "$user"
 
   as_user "$user" '
     set -euo pipefail

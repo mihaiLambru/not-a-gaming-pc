@@ -27,6 +27,7 @@ How to set up and use the machine is in `README.md`; this file covers why it loo
 | App secrets | Doppler, logged in on demand per user (`doppler login` … `doppler logout`) | Nothing permanent on disk. Doppler is not a security boundary against code running as the same user; least-privilege tokens are |
 | Claude Code | Logged in per user through SSO | Separate accounts and settings per client |
 | Swap | 4 GB swapfile | 4 GB RAM is tight for several users with Claude, Node and Docker |
+| Rex | Superlogical's apt repo, personal server per user (`rex server install`), reached over Tailscale SSH | Sessions live on the server, the Mac app is only a client. No separate port is opened. The install script is not pinned or checksummed |
 | tmux | Installed | Keeps `claude remote-control` and dev servers running across disconnects |
 
 ## Lessons from the first deploys

@@ -62,6 +62,7 @@ jira init
 | From | How |
 |---|---|
 | Terminal | `ssh client-a@not-a-gaming-pc`, then `tmux new -As main` so the session survives disconnects |
+| Rex | On your laptop: `rex hosts add devbox ssh://client-a@not-a-gaming-pc`, then `rex -S devbox ls`, or **Add Remote Host…** in Rex for Mac. Sessions live on the server |
 | VS Code | Remote-SSH → `client-a@not-a-gaming-pc` |
 | Zed | `zed ssh://client-a@not-a-gaming-pc/~/code` |
 | Claude Remote Control | `claude remote-control` in a tmux session, then connect from claude.ai or the mobile app |
