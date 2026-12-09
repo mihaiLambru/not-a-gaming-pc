@@ -61,11 +61,11 @@ jira init
 
 | From | How |
 |---|---|
-| Terminal | `ssh client-a@not-a-gaming-pc`, then `tmux new -As main` so the session survives disconnects |
+| Terminal | `ssh client-a@not-a-gaming-pc` (sessions that must survive disconnects go in Rex, see the next row) |
 | Rex | On your laptop: `rex hosts add devbox ssh://client-a@not-a-gaming-pc`, then `rex -S devbox ls`, or **Add Remote Host…** in Rex for Mac. Sessions live on the server |
 | VS Code | Remote-SSH → `client-a@not-a-gaming-pc` |
 | Zed | `zed ssh://client-a@not-a-gaming-pc/~/code` |
-| Claude Remote Control | `claude remote-control` in a tmux session, then connect from claude.ai or the mobile app |
+| Claude Remote Control | `claude remote-control` in a Rex session, then connect from claude.ai or the mobile app |
 | Apps running on the server | `http://not-a-gaming-pc:3000` (use the client's port range: `echo $DEV_PORT_RANGE`) |
 | Secrets | `doppler run -- npm start`, then `doppler logout` when you're done |
 | Images for Claude | On your laptop: `rpaste client-a`, then paste the path into Claude |

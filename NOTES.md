@@ -28,7 +28,6 @@ How to set up and use the machine is in `README.md`; this file covers why it loo
 | Claude Code | Logged in per user through SSO | Separate accounts and settings per client |
 | Swap | 4 GB swapfile | 4 GB RAM is tight for several users with Claude, Node and Docker |
 | Rex | Superlogical's apt repo, personal server per user (`rex server install`), reached over Tailscale SSH | Sessions live on the server, the Mac app is only a client. No separate port is opened. The install script is not pinned or checksummed |
-| tmux | Installed | Keeps `claude remote-control` and dev servers running across disconnects |
 
 ## Lessons from the first deploys
 
