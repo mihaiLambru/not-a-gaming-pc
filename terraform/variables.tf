@@ -1,13 +1,12 @@
-variable "server_type" {
-  description = "Preferred Hetzner server type. Changing it later resizes the server in place (the disk is kept). Resizing can't switch between Arm (cax*) and x86 (cx*, cpx*)."
-  type        = string
-  default     = "cax11"
-}
+variable "server_types" {
+  description = "Hetzner server types to try, in order of preference. The first one in stock in any of the locations is used. Changing the list resizes the server in place. Resizing can't switch between Arm (cax*) and x86 (cx*, cpx*), so keep them all on one architecture."
+  type        = list(string)
+  default     = ["cax21", "cax31", "cax41"]
 
-variable "fallback_server_type" {
-  description = "Server type used when server_type is not available in any of the locations. Keep it on the same architecture."
-  type        = string
-  default     = "cax21"
+  validation {
+    condition     = length(var.server_types) > 0
+    error_message = "server_types needs at least one server type."
+  }
 }
 
 variable "locations" {

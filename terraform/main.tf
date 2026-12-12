@@ -1,12 +1,12 @@
 data "hcloud_server_type" "candidates" {
-  for_each = toset([var.server_type, var.fallback_server_type])
+  for_each = toset(var.server_types)
   name     = each.key
 }
 
 locals {
   # Every (type, location) pair Hetzner can deliver right now, preferred type and location first.
   placements = flatten([
-    for type in [var.server_type, var.fallback_server_type] : [
+    for type in var.server_types : [
       for location in var.locations : { type = type, location = location }
       if anytrue([
         for l in data.hcloud_server_type.candidates[type].locations : l.name == location && l.available
@@ -18,15 +18,15 @@ locals {
 check "placement_available" {
   assert {
     condition     = length(local.placements) > 0
-    error_message = "Neither ${var.server_type} nor ${var.fallback_server_type} is currently available in ${join(", ", var.locations)}."
+    error_message = "None of ${join(", ", var.server_types)} is currently available in ${join(", ", var.locations)}."
   }
 }
 
 # Remembers the placement chosen when the server was created, so later availability
-# changes don't resize or move it. Changing server_type picks a new placement.
+# changes don't resize or move it. Changing server_types picks a new placement.
 resource "terraform_data" "placement" {
   input            = try(local.placements[0], null)
-  triggers_replace = [var.server_type, var.fallback_server_type]
+  triggers_replace = [var.server_types]
 
   lifecycle {
     ignore_changes = [input]
@@ -68,7 +68,7 @@ resource "hcloud_server" "devbox" {
   image              = var.image
   ssh_keys           = [hcloud_ssh_key.unused.id]
   firewall_ids       = [hcloud_firewall.closed.id]
-  keep_disk          = true # lets the server be scaled back down after a resize
+  keep_disk          = false # a resize grows the disk too; no going back to a smaller disk
   delete_protection  = true
   rebuild_protection = true
 

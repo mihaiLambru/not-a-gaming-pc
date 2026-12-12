@@ -15,7 +15,7 @@ How to set up and use the machine is in `README.md`; this file covers why it loo
 | Area | Decision | Why |
 |---|---|---|
 | Provider | Hetzner | Cheapest in the EU. CAX11 was the only type in stock in nbg1 |
-| Server type | `server_type = "cax11"`, `fallback_server_type = "cax21"` in `terraform/variables.tf` | Fallback stays on Arm: Hetzner can't resize between Arm and x86 |
+| Server type | `server_types = ["cax21", "cax31", "cax41"]` in `terraform/variables.tf`, first in stock wins. `keep_disk = false` | Upgraded from CAX11 because 40 GB of disk ran out. All Arm: Hetzner can't resize between Arm and x86. Arm types are often out of stock, so any of the three is acceptable. Growing the disk makes the resize one-way |
 | Layout | One server, one Linux user per client, no containers | Simpler than per-client containers (Sysbox) or per-client servers. Isolation comes from users without sudo, `chmod 700` homes, `hidepid`, rootless Docker |
 | Docker | Rootless, per user. The system daemon is disabled | Anyone with access to the system daemon is effectively root and could read other clients' homes |
 | Disk | No separate volume, no backups | The server is always on; git is the safety net. Terraform ignores `user_data`, `image` and `location` and has `prevent_destroy`, so it never recreates the server |
