@@ -15,7 +15,7 @@ Hetzner CAX11 (Arm, Nuremberg; fallback CAX21) · Ubuntu 24.04 · no ports open 
 | `terraform/` | The server, the firewall and the Tailscale bootstrap key. State lives in HCP Terraform |
 | `cloud-init/` | Runs once, when the server is created: the admin user and Tailscale |
 | `scripts/setup.sh` | Everything else: packages, rootless Docker, hardening, users. Safe to run any number of times |
-| `clients.example.txt` | Format of the client list. The real list lives in the `CLIENTS` variable of the `devbox` GitHub environment |
+| `clients.example.txt` | Format of the client list. The real list lives in the `CLIENTS` secret of the `devbox` GitHub environment |
 | `dotfiles/zshrc` | Shared `.zshrc`, overwritten on every deploy. Personal settings go in `~/.zshrc.local` |
 | `tailscale/policy.hujson` | Tailscale rules to paste into the admin console |
 | `laptop/rpaste` | Sends the image in your clipboard to the server, for Claude Code |
@@ -40,8 +40,8 @@ Hetzner CAX11 (Arm, Nuremberg; fallback CAX21) · Ubuntu 24.04 · no ports open 
 - Create a repo and push this code.
 - Settings → Environments → a new environment `devbox`, with deployment branches limited to `main`.
 - In the `devbox` environment, add:
-  - **Secrets:** `HCLOUD_TOKEN`, `TF_API_TOKEN`, `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`
-  - **Variables:** `TF_CLOUD_ORGANIZATION` (your organization name), `TF_WORKSPACE` = `not-a-gaming-pc`, `CLIENTS` (the client list, in the format of `clients.example.txt`)
+  - **Secrets:** `HCLOUD_TOKEN`, `TF_API_TOKEN`, `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `CLIENTS` (the client list, in the format of `clients.example.txt`)
+  - **Variables:** `TF_CLOUD_ORGANIZATION` (your organization name), `TF_WORKSPACE` = `not-a-gaming-pc`
 
 **5. First deploy**
 - Actions → `terraform` → Run workflow. The workflow creates the server, then runs `provision`, which runs `setup.sh`. It takes about 10 minutes.
@@ -74,7 +74,7 @@ For `rpaste`: `brew install pngpaste && ln -s "$PWD/laptop/rpaste" ~/bin/rpaste`
 
 ## Operations
 
-- **New client:** edit the `CLIENTS` variable (Settings → Environments → `devbox`, or `gh variable set CLIENTS --env devbox`), then run the `provision` workflow (`gh workflow run provision.yml`).
+- **New client:** update the `CLIENTS` secret with the full list (`gh secret set CLIENTS --env devbox < clients.txt`). GitHub never shows a secret's value, so keep your own copy; the server has the last deployed one in `~/not-a-gaming-pc/clients.txt`. Then run the `provision` workflow (`gh workflow run provision.yml`).
 - **Removing a client:** run `sudo ~/not-a-gaming-pc/scripts/remove-client.sh <user>` on the server, then delete its line from `CLIENTS`.
 - **Bigger or smaller server:** change `server_type` in `terraform/variables.tf` and push. The server is resized in place (it reboots) and the disk is kept.
 - **Changes to tools, dotfiles or hardening:** edit `scripts/setup.sh` or `dotfiles/zshrc` and push.

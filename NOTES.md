@@ -23,7 +23,7 @@ How to set up and use the machine is in `README.md`; this file covers why it loo
 | Tool install | `cloud-init` does the minimum once (admin user, Tailscale); `scripts/setup.sh` does everything else and is idempotent | Tool changes apply with a push, without rebuilding the server |
 | IaC | Terraform, state in HCP Terraform (workspace in Local execution mode), run from GitHub Actions | Secrets stay in GitHub; HCP only stores state |
 | CI secrets | GitHub environment `devbox`, limited to `main` | Only workflows on `main` can read them |
-| Client list | `CLIENTS` variable in the `devbox` environment, not in the repo | Keeps client names out of the repo so it can be made public. Format: `clients.example.txt` |
+| Client list | `CLIENTS` secret in the `devbox` environment, not in the repo; `provision.yml` masks each name | Keeps client names out of the repo and the Actions logs so it can be made public. Format: `clients.example.txt` |
 | App secrets | Doppler, logged in on demand per user (`doppler login` … `doppler logout`) | Nothing permanent on disk. Doppler is not a security boundary against code running as the same user; least-privilege tokens are |
 | Claude Code | Logged in per user through SSO | Separate accounts and settings per client |
 | Swap | 4 GB swapfile | 4 GB RAM is tight for several users with Claude, Node and Docker |

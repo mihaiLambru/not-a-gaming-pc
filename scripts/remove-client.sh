@@ -16,4 +16,4 @@ loginctl disable-linger "$user"
 systemctl stop "user@$(id -u "$user").service" || true
 pkill -KILL -u "$user" || true
 userdel --remove "$user"
-echo "Removed $user. Also delete its line from the CLIENTS variable, or the next deploy recreates it."
+echo "Removed $user. Also delete its line from the CLIENTS secret, or the next deploy recreates it."
