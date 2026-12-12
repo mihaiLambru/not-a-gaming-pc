@@ -22,6 +22,13 @@ jobs:
     runs-on: ubuntu-latest
     environment: devbox
     steps:
+      # GitHub masks whole lines of a secret, not the names inside them. Later steps
+      # print the names (setup.sh, apt), so mask each one before anything else runs.
+      - name: Mask client names
+        env:
+          CLIENTS: ${{ secrets.CLIENTS }}
+        run: printf '%s\n' "$CLIENTS" | awk 'NF && !/^#/ {print "::add-mask::" $1}'
+
       - uses: actions/checkout@v4
 
       - uses: tailscale/github-action@v3
@@ -49,10 +56,10 @@ jobs:
           tar -czf - --exclude=.git --exclude=terraform . |
             ssh $SSH_OPTS "$TARGET" 'rm -rf ~/not-a-gaming-pc && mkdir ~/not-a-gaming-pc && tar -xzf - -C ~/not-a-gaming-pc'
 
-      # The client list is kept out of the repo, in the CLIENTS environment variable.
+      # The client list is kept out of the repo, in the CLIENTS environment secret.
       - name: Upload client list
         env:
-          CLIENTS: ${{ vars.CLIENTS }}
+          CLIENTS: ${{ secrets.CLIENTS }}
         run: |
           if [ -z "$CLIENTS" ]; then
             echo "::warning::CLIENTS is empty; no client users will be created"

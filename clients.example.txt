@@ -1,4 +1,4 @@
-# Format of the CLIENTS variable in the GitHub "devbox" environment: <user> <port-range>
+# Format of the CLIENTS secret in the GitHub "devbox" environment: <user> <port-range>
 # The provision workflow writes it to clients.txt on the server, where setup.sh reads it.
 # A new line creates the user on the next run. Removing a line does NOT delete the
 # user; run scripts/remove-client.sh on the server for that.
