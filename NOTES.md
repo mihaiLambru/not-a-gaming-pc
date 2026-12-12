@@ -1,6 +1,6 @@
 # Notes
 
-Decisions, current state and open work, for picking this project up in a new session.
+Decisions, current state and lessons, for picking this project up in a new session.
 How to set up and use the machine is in `README.md`; this file covers why it looks the way it does.
 
 ## Current state (2026-11-19)
@@ -8,7 +8,6 @@ How to set up and use the machine is in `README.md`; this file covers why it loo
 - The server exists: Hetzner **CAX11** (Arm, 2 vCPU, 4 GB, 40 GB) in **nbg1**, Ubuntu 24.04.
 - It is on the tailnet as `not-a-gaming-pc` with `tag:devbox`.
 - The first full deploy succeeded: `terraform` → `provision` → `setup.sh` ran every section and created the admin user and all client users.
-- Not yet verified by hand on the server: rootless Docker, the tool versions, `hidepid`, home directory isolation. See "Open work".
 
 ## Decisions
 
@@ -39,21 +38,4 @@ How to set up and use the machine is in `README.md`; this file covers why it loo
 - **`tailscale/github-action` can log an auth error and still succeed.** `provision.yml` now checks `tailscale status` right after it and fails fast.
 - **Workflow order:** `provision` used to run on push in parallel with `terraform` and timed out before the server existed. Now every push goes through `terraform.yml`, which calls `provision` afterwards. `provision` runs on its own only by hand (`gh workflow run provision.yml`), e.g. after changing `CLIENTS`.
 - **`Check block assertion failed` warning in Terraform** means the configured types are out of stock in the configured locations. Harmless while the server exists.
-
-## Open work
-
-1. **Rotate the Tailscale OAuth client.** Its secret was pasted into a chat. Create a new client (Auth Keys: Write, tags `tag:devbox` and `tag:ci`), update `TS_OAUTH_CLIENT_ID` and `TS_OAUTH_SECRET` in the `devbox` environment, then delete the old client.
-2. **Verify the server by hand**, as each client user:
-   ```bash
-   echo $SHELL $DEV_PORT_RANGE
-   docker run --rm hello-world
-   node -v && claude --version && doppler --version && aws --version && az version && jira version && mongosh --version && psql --version
-   ps aux | wc -l                # only your own processes
-   ls /home/<another-client>     # must fail with "Permission denied"
-   ```
-3. **First logins per user:** `claude`, `gh auth login`, `doppler login`, `aws configure sso`, `az login --use-device-code`, `jira init`.
-4. **Check client Docker images for arm64.** Images built only for x86 run slowly under emulation, or not at all.
-5. **Decide on making the repo public.** Client names and the personal email are already out of the repo and its history.
-6. **After the first reboot,** check that `hidepid`, the swapfile and the metadata block (`block-metadata.service`) still apply, and that rootless Docker starts for each user.
-7. **Revisit the `cgroupfs` workaround.** Rootless Docker with the `systemd` cgroup driver failed on every container start (`unable to apply cgroup configuration ... Interactive authentication required`), even with a correct session, linger and a restarted daemon. `setup.sh` now writes `~/.config/docker/daemon.json` with `native.cgroupdriver=cgroupfs` for each client. Try the default driver again after a Docker or runc upgrade (seen with docker 29.10.0, containerd 2.4.2, runc 1.5.3 on arm64). **Cost:** with `cgroupfs` rootless Docker reports `Cgroup Driver: none` and enforces no resource limits at all (`--memory`, `--cpus`), so one container can exhaust the 4 GB server. Separately, with the `systemd` driver `cpuset` and `io` limits do not work because systemd does not delegate those controllers to users (`docker info` warns about it); fix with `Delegate=cpu cpuset io memory pids` in a `user@.service.d` drop-in if limits per client are needed.
-8. **Minor:** GitHub warns that `actions/checkout@v4` targets Node 20; move to a newer major version when convenient.
+- **`cgroupfs` workaround.** Rootless Docker with the `systemd` cgroup driver failed on every container start (`unable to apply cgroup configuration ... Interactive authentication required`), even with a correct session, linger and a restarted daemon. `setup.sh` now writes `~/.config/docker/daemon.json` with `native.cgroupdriver=cgroupfs` for each client. Try the default driver again after a Docker or runc upgrade (seen with docker 29.10.0, containerd 2.4.2, runc 1.5.3 on arm64). Cost: with `cgroupfs` rootless Docker reports `Cgroup Driver: none` and enforces no resource limits at all (`--memory`, `--cpus`), so one container can exhaust the 4 GB server. Separately, with the `systemd` driver `cpuset` and `io` limits do not work because systemd does not delegate those controllers to users (`docker info` warns about it); fix with `Delegate=cpu cpuset io memory pids` in a `user@.service.d` drop-in if limits per client are needed.
