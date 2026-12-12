@@ -206,10 +206,13 @@ while read -r user ports _; do
   id "$user" >/dev/null 2>&1 || useradd --create-home --shell /usr/bin/zsh "$user"
   chmod 700 "/home/$user"
   install_dotfiles "$user"
-  install -d -m 700 -o "$user" -g "$user" "/home/$user/inbox" "/home/$user/code" \
-    "/home/$user/.config" "/home/$user/.config/not-a-gaming-pc"
-  echo "export DEV_PORT_RANGE=$ports" >"/home/$user/.config/not-a-gaming-pc/env"
-  chown "$user:$user" "/home/$user/.config/not-a-gaming-pc/env"
+  # As the user, not root: root would follow a symlink planted here and hand over its target.
+  runuser -u "$user" -- env HOME="/home/$user" PORTS="$ports" bash -c '
+    set -e
+    cd ~
+    install -d -m 700 inbox code .config .config/not-a-gaming-pc
+    echo "export DEV_PORT_RANGE=$PORTS" >.config/not-a-gaming-pc/env
+  ' </dev/null
 
   # Keeps the user's services (Docker, claude remote-control) running without a login.
   loginctl enable-linger "$user"
