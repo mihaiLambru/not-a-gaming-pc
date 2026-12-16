@@ -3,7 +3,7 @@
 A remote work machine on Hetzner. One server, one Linux user per client, reachable only through Tailscale.
 
 ```
-Hetzner CAX11 (Arm, Nuremberg; fallback CAX21) · Ubuntu 24.04 · no ports open to the internet
+Hetzner CAX21 (Arm, Nuremberg; fallbacks CAX31, CAX41) · Ubuntu 24.04 · no ports open to the internet
 ├── mihai        admin, sudo
 ├── client-a     no sudo · rootless Docker · ports 3000–3999
 ├── client-b     no sudo · rootless Docker · ports 4000–4999
@@ -76,7 +76,7 @@ For `rpaste`: `brew install pngpaste && ln -s "$PWD/laptop/rpaste" ~/bin/rpaste`
 
 - **New client:** update the `CLIENTS` secret with the full list (`gh secret set CLIENTS --env devbox < clients.txt`). GitHub never shows a secret's value, so keep your own copy; the server has the last deployed one in `~/not-a-gaming-pc/clients.txt`. Then run the `provision` workflow (`gh workflow run provision.yml`).
 - **Removing a client:** run `sudo ~/not-a-gaming-pc/scripts/remove-client.sh <user>` on the server, then delete its line from `CLIENTS`.
-- **Bigger or smaller server:** change `server_type` in `terraform/variables.tf` and push. The server is resized in place (it reboots) and the disk is kept.
+- **Bigger server:** change `server_types` in `terraform/variables.tf` and push. Terraform uses the first type in the list that is in stock. The server is resized in place (it reboots), the data is kept and the disk grows to the new type's size. Because the disk grows (`keep_disk = false`), the server can't be scaled back down to a type with a smaller disk.
 - **Changes to tools, dotfiles or hardening:** edit `scripts/setup.sh` or `dotfiles/zshrc` and push.
 - **Changes to `cloud-init/`** only apply to a new server. Terraform ignores them on purpose, so they don't wipe the existing one.
 
